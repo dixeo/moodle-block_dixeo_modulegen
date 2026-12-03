@@ -416,6 +416,7 @@ final class queue_processor_test extends advanced_testcase {
 
     public function test_row_of_a_teacher_without_accepted_terms_is_failed_without_sending(): void {
         $this->resetAfterTest(true);
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->set_consent_enabled(true);
         $course = $this->getDataGenerator()->create_course();
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
         $queueid = $this->insert_pending((int) $course->id, (int) $teacher->id);
@@ -434,6 +435,37 @@ final class queue_processor_test extends advanced_testcase {
         $this->assertCount(1, $failed);
         $this->assertSame(\block_dixeo_modulegen\event\queue_task_failed::REASON_NOT_ALLOWED, $failed[0]->other['reason']);
         $this->assertSame((int) $teacher->id, (int) $failed[0]->userid);
+    }
+
+    public function test_row_of_a_teacher_without_accepted_terms_is_sent_when_the_switch_is_off(): void {
+        global $DB;
+
+        $this->resetAfterTest(true);
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->set_consent_enabled(false);
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->assertFalse($DB->record_exists('local_dixeo_consent', ['userid' => $teacher->id]));
+        $queueid = $this->insert_pending((int) $course->id, (int) $teacher->id);
+        $this->setAdminUser();
+
+        $syncmock = $this->createMock(file_sync_service::class);
+        $syncmock->expects($this->once())->method('ensure_enabled_and_synchronized');
+        service_factory::set_test_file_sync_service($syncmock);
+        $jobid = \core\uuid::generate();
+        $client = $this->createMock(\local_dixeo\api\client::class);
+        $client->expects($this->once())->method('post')->willReturn(['id' => $jobid]);
+        service_factory::set_test_module_generation_service(
+            new module_generation_service(new \local_dixeo\service\job_service($client), 'default')
+        );
+
+        $started = queue_service::process_next_pending((int) $course->id);
+
+        $this->assertSame($queueid, $started['queueid']);
+        $this->assertNotSame(queue_status::STATUS_FAILED, (int) queue_repository::get_by_id($queueid)->status);
+        $this->assertSame(
+            (int) $teacher->id,
+            (int) $DB->get_field(\local_dixeo\repository\job_repository::TABLE, 'userid', ['jobid' => $jobid], MUST_EXIST)
+        );
     }
 
     public function test_row_is_failed_without_sending_when_dixeo_is_off(): void {
