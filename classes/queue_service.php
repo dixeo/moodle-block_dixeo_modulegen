@@ -413,7 +413,7 @@ class queue_service {
             $task->timecompleted = $now;
             self::update_task_params($task, ['error' => $error]);
             queue_repository::update($task);
-            queue_task_failed::create_from_task($task, (int) ($USER->id ?? 0), queue_task_failed::REASON_STALE)->trigger();
+            self::trigger_failed_event($task, (int) ($USER->id ?? 0), queue_task_failed::REASON_STALE);
         }
 
         return count($tasks);
@@ -432,6 +432,23 @@ class queue_service {
         self::finalize_task($task, queue_status::STATUS_FAILED, function ($task) use ($error) {
             self::update_task_params($task, ['error' => $error]);
         });
+        self::trigger_failed_event($task, $userid, $reason);
+    }
+
+    /**
+     * Log a failed queue row, unless its course no longer exists.
+     *
+     * The event belongs to the course context, so a row whose course was deleted is failed without one.
+     *
+     * @param object $task Queue row.
+     * @param int $userid User the task ran for, or the cron user when there is none.
+     * @param string $reason One of the queue_task_failed::REASON_* codes.
+     * @return void
+     */
+    private static function trigger_failed_event(object $task, int $userid, string $reason): void {
+        if (!\context_course::instance((int) $task->courseid, IGNORE_MISSING)) {
+            return;
+        }
         queue_task_failed::create_from_task($task, $userid, $reason)->trigger();
     }
 

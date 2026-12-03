@@ -204,7 +204,52 @@ class queue_repository {
     }
 
     /**
-     * Rows that waited or processed for longer than their limit, oldest first.
+     * Delete every queue row of a course, whatever its status.
+     *
+     * Local delete only: no remote job is cancelled and no event is logged.
+     *
+     * @param int $courseid Course id.
+     * @return int Number of rows deleted.
+     */
+    public static function delete_for_course(int $courseid): int {
+        global $DB;
+
+        if ($courseid <= 0) {
+            return 0;
+        }
+
+        $count = $DB->count_records(self::TABLE, ['courseid' => $courseid]);
+        if ($count === 0) {
+            return 0;
+        }
+
+        $DB->delete_records(self::TABLE, ['courseid' => $courseid]);
+        return $count;
+    }
+
+    /**
+     * Delete queue rows whose course no longer exists.
+     *
+     * @return int Number of rows deleted.
+     */
+    public static function delete_orphaned(): int {
+        global $DB;
+
+        $ids = $DB->get_fieldset_sql(
+            "SELECT q.id
+               FROM {" . self::TABLE . "} q
+          LEFT JOIN {course} c ON c.id = q.courseid
+              WHERE c.id IS NULL"
+        );
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            $DB->delete_records_list(self::TABLE, 'id', $chunk);
+        }
+
+        return count($ids);
+    }
+
+    /**
+     * Rows of existing courses that waited or processed for longer than their limit, oldest first.
      *
      * @param int $processingcutoff PROCESSING rows started before this time match.
      * @param int $pendingcutoff PENDING rows created before this time match.
@@ -215,8 +260,8 @@ class queue_repository {
     public static function get_stale(int $processingcutoff, int $pendingcutoff, ?int $courseid, int $limit): array {
         global $DB;
 
-        $select = '((status = :processing AND timestarted < :processingcutoff)
-                    OR (status = :pending AND timecreated < :pendingcutoff))';
+        $where = '((q.status = :processing AND q.timestarted < :processingcutoff)
+                   OR (q.status = :pending AND q.timecreated < :pendingcutoff))';
         $params = [
             'processing' => queue_status::STATUS_PROCESSING,
             'processingcutoff' => $processingcutoff,
@@ -224,11 +269,18 @@ class queue_repository {
             'pendingcutoff' => $pendingcutoff,
         ];
         if ($courseid !== null) {
-            $select .= ' AND courseid = :courseid';
+            $where .= ' AND q.courseid = :courseid';
             $params['courseid'] = $courseid;
         }
 
-        return $DB->get_records_select(self::TABLE, $select, $params, 'id ASC', '*', 0, $limit);
+        // Rows of a deleted course are never returned: they are removed, not failed.
+        $sql = "SELECT q.*
+                  FROM {" . self::TABLE . "} q
+                  JOIN {course} c ON c.id = q.courseid
+                 WHERE $where
+              ORDER BY q.id ASC";
+
+        return $DB->get_records_sql($sql, $params, 0, $limit);
     }
 
     /**

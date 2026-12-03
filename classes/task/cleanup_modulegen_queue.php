@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Scheduled task: purge terminal modulegen queue rows older than the retention period.
+ * Scheduled task: clean up the modulegen queue.
  *
  * @package    block_dixeo_modulegen
  * @copyright  2026 Edunao SAS (contact@edunao.com)
@@ -28,7 +28,7 @@ use block_dixeo_modulegen\queue_repository;
 use block_dixeo_modulegen\queue_service;
 
 /**
- * Deletes completed, failed, and cancelled queue rows past the retention window.
+ * Deletes rows of deleted courses, fails abandoned rows, and deletes terminal rows past the retention window.
  */
 class cleanup_modulegen_queue extends \core\task\scheduled_task {
     /** @var int Retention period for terminal queue rows (days). */
@@ -44,11 +44,19 @@ class cleanup_modulegen_queue extends \core\task\scheduled_task {
     }
 
     /**
-     * Fail abandoned rows, then delete terminal queue rows older than {@see self::RETENTION_DAYS}.
+     * Delete rows whose course no longer exists, fail abandoned rows, then delete terminal queue rows
+     * older than {@see self::RETENTION_DAYS}.
+     *
+     * Orphaned rows go first: they have no course context left to log a failure in.
      *
      * @return void
      */
     public function execute(): void {
+        $orphaned = queue_repository::delete_orphaned();
+        if ($orphaned > 0) {
+            mtrace("[block_dixeo_modulegen] Deleted {$orphaned} queue row(s) of deleted courses.");
+        }
+
         $expired = queue_service::expire_stale(time());
         if ($expired > 0) {
             mtrace("[block_dixeo_modulegen] Failed {$expired} queue row(s) that did not finish in time.");
