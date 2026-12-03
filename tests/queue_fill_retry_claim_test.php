@@ -29,6 +29,7 @@ namespace block_dixeo_modulegen;
 use advanced_testcase;
 use block_dixeo_modulegen\event\queue_task_failed;
 use block_dixeo_modulegen\external\api;
+use local_dixeo\dsl\generated_html;
 use local_dixeo\dto\job_status;
 use local_dixeo\dto\operation_result;
 use local_dixeo\external\service_factory;
@@ -36,6 +37,7 @@ use local_dixeo\repository\job_repository;
 use local_dixeo\service\file_sync_service;
 use local_dixeo\service\job_service;
 use local_dixeo\service\module_generation_service;
+use local_dixeo\util\generated_text;
 
 /**
  * A fill retry must claim its row before submitting, so a double click cannot fill twice.
@@ -192,6 +194,56 @@ final class queue_fill_retry_claim_test extends advanced_testcase {
     }
 
     /**
+     * Fill summaries whose stored intro must be the escaped text, never formatted output.
+     *
+     * @return array<string, array{0: string, 1: string}> Summary and a fragment the stored intro must contain.
+     */
+    public static function summary_provider(): array {
+        return [
+            'special characters and a media URL' => [
+                "a < b & \"c\"\nline2 https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                'a &lt; b &amp; "c"<br>',
+            ],
+            'nolink tag and double spaces' => [
+                'Keep  <nolink>this</nolink>  as text',
+                'Keep  &lt;nolink&gt;this&lt;/nolink&gt;  as text',
+            ],
+        ];
+    }
+
+    /**
+     * The retried fill stores its summary as escaped plain text, with no filter or formatting output.
+     *
+     * @dataProvider summary_provider
+     * @param string $summary Fill summary on the queue row.
+     * @param string $expectedfragment Fragment the stored intro must contain.
+     */
+    public function test_retry_stores_the_summary_as_escaped_text(string $summary, string $expectedfragment): void {
+        global $DB;
+
+        $this->resetAfterTest(true);
+        $this->setAdminUser();
+        filter_set_global_state('urltolink', TEXTFILTER_ON);
+        filter_set_global_state('mediaplugin', TEXTFILTER_ON);
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->create_terms_acceptance(['userid' => get_admin()->id]);
+        $course = $this->getDataGenerator()->create_course();
+        $queueid = $this->insert_failed_fill_row((int) $course->id, $summary);
+        $this->mock_fill_job((int) $course->id, 'page');
+
+        $result = api::retry_fill_task($queueid, (int) $course->id);
+        $this->resetDebugging();
+
+        $this->assertTrue($result['success']);
+        $cm = get_coursemodule_from_id('page', (int) $result['cmid'], (int) $course->id, false, MUST_EXIST);
+        $intro = (string) $DB->get_field('page', 'intro', ['id' => $cm->instance], MUST_EXIST);
+        $this->assertSame(generated_html::strip_active_content(generated_text::to_html($summary)), $intro);
+        $this->assertStringContainsString($expectedfragment, $intro);
+        $this->assertStringNotContainsString('<a ', $intro);
+        $this->assertStringNotContainsString('mediaplugin', $intro);
+        $this->assertStringNotContainsString('&nbsp;', $intro);
+    }
+
+    /**
      * Mock file sync and fill submission, and serve a completed fill job bound to the course.
      *
      * The job service is real, so waiting for the job and creating the module read the same status.
@@ -257,9 +309,10 @@ final class queue_fill_retry_claim_test extends advanced_testcase {
      * Insert a failed fill row ready to be retried.
      *
      * @param int $courseid Course id.
+     * @param string $summary Fill summary stored on the row.
      * @return int Queue row id.
      */
-    private function insert_failed_fill_row(int $courseid): int {
+    private function insert_failed_fill_row(int $courseid, string $summary = 'Summary'): int {
         return queue_service::log_fill_failed(
             $courseid,
             'page',
@@ -267,7 +320,7 @@ final class queue_fill_retry_claim_test extends advanced_testcase {
             0,
             null,
             'My page',
-            'Summary',
+            $summary,
             'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
             'boom'
         );

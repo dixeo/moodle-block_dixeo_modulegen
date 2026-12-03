@@ -56,6 +56,7 @@ use local_dixeo\external\create_module_from_job;
 use local_dixeo\external\service_factory;
 use local_dixeo\external\traits\capability_check;
 use local_dixeo\service\module_addinstance_service;
+use local_dixeo\util\generated_text;
 use local_dixeo\util\input_limits;
 
 /**
@@ -947,7 +948,7 @@ class api extends external_api {
             }
 
             $reason = queue_task_failed::REASON_CREATE;
-            $introoverride = $summaryraw !== '' ? format_text($summaryraw, FORMAT_PLAIN) : '';
+            $introoverride = generated_text::to_html($summaryraw);
 
             $result = create_module_from_job::execute(
                 $operation->jobid,
