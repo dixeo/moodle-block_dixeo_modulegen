@@ -58,11 +58,11 @@ The Module Generator has **no plugin-specific configuration settings**.
 
 All AI configuration (API endpoint, credentials, image generation, credits, etc.) is defined in the  **[Dixeo AI](../../../moodle-local_dixeo)** plugin.
 
-Once installed, teachers simply add the **Dixeo Module Generator** block to a course.
+Generation is available to users with `local/dixeo:generate` and `moodle/course:manageactivities` in courses where Dixeo is enabled. The block provides the interface. To stop generation in a course, switch Dixeo off for the course or override `local/dixeo:generate` there; removing the block only removes the interface.
 
-# Adding the Module Generator to a Course
+# Showing the Module Generator in a Course
 
-To enable AI activity generation:
+To show the generation interface in a course:
 
 1. Open the course.
 2. Turn **Editing mode** on.
@@ -72,7 +72,7 @@ To enable AI activity generation:
 6. Turn editing off.
 
 The Module Generator block will appear in the course drawer and display the activities available for generation.
-Upon deployment, Dixeo course synchronisatoin is automatically started.
+File synchronisation is controlled by the course's Dixeo settings (file sync), independently of the block.
 
 # Generating Activities
 
@@ -111,7 +111,7 @@ Activity generation is asynchronous.
 
 Requests are placed into a background queue allowing teachers to continue working while generation proceeds.
 
-The queue interface is avaliable from the status ar of the content generation block, and allows teachers to:
+The queue interface is available from the status bar of the content generation block, and allows teachers to:
 - monitor progress and queued jobs;
 - cancel running jobs;
 - retry failed jobs;
