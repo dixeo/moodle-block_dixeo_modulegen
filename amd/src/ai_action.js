@@ -261,7 +261,7 @@ define([
 
             if (!generateButton || !instructionsTextarea) {
                 const message = await Str.get_string('error_required_elements', 'block_dixeo_modulegen');
-                Notification.exception({message});
+                Connection.exception(Network.userError(message));
                 return;
             }
 

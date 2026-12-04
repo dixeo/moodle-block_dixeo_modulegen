@@ -692,7 +692,7 @@ define([
                     button._copyResetTimeout = null;
                 }, 1500);
             } catch (error) {
-                Notification.exception(error);
+                Connection.exception(error);
             }
         },
 
@@ -927,7 +927,7 @@ define([
                 if (isProcessing) {
                     const result = await JobManager.cancelJob(parseInt(taskId, 10));
                     if (result && result.success === false) {
-                        throw new Error(result.message || 'Cancel failed');
+                        throw Network.userError(result.message);
                     }
                 } else {
                     await JobManager.removeTask(parseInt(taskId, 10));

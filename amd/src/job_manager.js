@@ -300,8 +300,7 @@ define([
             args: {queueid: queueId}
         }, {timeout: Network.TIMEOUT_ACTION_MS}).then((result) => {
             if (!result.success) {
-                const message = result.message || 'Failed to remove task';
-                throw new Error(message);
+                throw Network.userError(result.message);
             }
             return result;
         });
@@ -327,7 +326,7 @@ define([
             args: {queueid: queueId}
         }, {timeout: Network.TIMEOUT_ACTION_MS}).then((result) => {
             if (!result.success) {
-                const error = new Error(result.message || 'Failed to create module');
+                const error = Network.userError(result.message);
                 error.retry = !!result.retry;
                 throw error;
             }
@@ -935,8 +934,8 @@ define([
                 args: args
             }, {timeout: Network.TIMEOUT_ACTION_MS}).then((data) => {
                 if (!data.success) {
-                    const message = data.error?.message || 'Failed to submit generation';
-                    throw new Error(message);
+                    const message = data.error ? data.error.message : '';
+                    throw Network.userError(message);
                 }
 
                 const queueId = data.queueid;
