@@ -46,6 +46,12 @@ use local_dixeo\util\generated_text;
  * @covers \block_dixeo_modulegen\queue_service::start_fill_retry
  */
 final class queue_fill_retry_claim_test extends advanced_testcase {
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
+    }
+
     /** @var string Job UUID returned by the mocked fill submission. */
     private const FILL_JOB_ID = '9c1f4b2a-1111-4222-8333-444455556666';
 

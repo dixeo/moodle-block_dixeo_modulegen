@@ -38,6 +38,12 @@ use block_dixeo_modulegen\local\hooks\output\before_http_headers;
  * @covers     \block_dixeo_modulegen\external\api
  */
 final class enabled_gate_test extends \advanced_testcase {
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
+    }
+
     /**
      * Course off empties the block and skips the card script.
      */

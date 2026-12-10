@@ -39,6 +39,12 @@ use block_dixeo_modulegen\task\process_modulegen_queue;
  * @covers \block_dixeo_modulegen\queue_processor
  */
 final class queue_processor_test extends advanced_testcase {
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
+    }
+
     protected function tearDown(): void {
         service_factory::set_test_file_sync_service(null);
         service_factory::set_test_module_generation_service(null);

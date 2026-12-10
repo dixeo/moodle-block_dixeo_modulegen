@@ -57,6 +57,7 @@ final class modulegen_events_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
     }
 
     protected function tearDown(): void {

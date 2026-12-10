@@ -30,6 +30,12 @@ use local_dixeo\util\input_limits;
  * @covers     \block_dixeo_modulegen\queue_service
  */
 final class input_limits_test extends \advanced_testcase {
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
+    }
+
     public function test_instructions_above_the_limit_are_refused(): void {
         global $DB;
 

@@ -35,6 +35,12 @@ use local_dixeo\service\module_generation_service;
  * @covers     \block_dixeo_modulegen\external\api::create_module_for_task
  */
 final class queue_expiry_test extends \advanced_testcase {
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
+    }
+
     protected function tearDown(): void {
         service_factory::reset();
         parent::tearDown();
